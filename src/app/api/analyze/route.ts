@@ -1,5 +1,26 @@
-[stdout cut: the last 4000 of 5831 bytes]
-liquidityUsd-a.liquidityUsd).slice(0,5);
+import {NextResponse} from "next/server";
+export const dynamic="force-dynamic";
+export const maxDuration=10;
+type Narrative={id:string;name:string;marketCap:number;volume24h:number;change24h:number;score:number;confidence:string};
+type Pool={name:string;symbol:string;liquidityUsd:number;volume24h:number;change24h:number;dex:string;quality?:string};
+type Scan={status:string;lastUpdated?:string;market?:Narrative[];solanaNewPools?:Pool[]};
+const money=(n:number)=>n>=1e9?"$"+(n/1e9).toFixed(2)+"B":n>=1e6?"$"+(n/1e6).toFixed(2)+"M":n>=1e3?"$"+(n/1e3).toFixed(1)+"K":"$"+n.toFixed(2);
+const pct=(n:number)=>(n>0?"+":"")+n.toFixed(2)+"%";
+export async function POST(req:Request){
+ try{
+  const body=await req.json(),id=typeof body?.narrativeId==="string"?body.narrativeId.slice(0,120):"";
+  if(!id)return NextResponse.json({message:"Choose a narrative first."},{status:400});
+  const response=await fetch(new URL("/api/scan",req.url),{cache:"no-store"});
+  if(!response.ok)return NextResponse.json({message:"Live market data is temporarily unavailable."},{status:503});
+  const scan=await response.json() as Scan;
+  if(scan.status!=="live"||!Array.isArray(scan.market))return NextResponse.json({message:"The latest market scan is not ready."},{status:503});
+  const selected=scan.market.find(x=>x.id===id);
+  if(!selected)return NextResponse.json({message:"That narrative is no longer in the latest scan. Refresh the data."},{status:404});
+  const peers=scan.market.filter(x=>x.id!==id).sort((a,b)=>b.score-a.score);
+  const rank=1+scan.market.filter(x=>x.score>selected.score).length;
+  const averageChange=scan.market.reduce((sum,x)=>sum+x.change24h,0)/Math.max(1,scan.market.length);
+  const turnover=selected.marketCap>0?selected.volume24h/selected.marketCap*100:0;
+  const pools=(scan.solanaNewPools||[]).slice().sort((a,b)=>b.liquidityUsd-a.liquidityUsd).slice(0,5);
   const risks:string[]=[];
   if(selected.change24h>30)risks.push("The 24-hour move is unusually strong and may be difficult to sustain.");
   if(selected.change24h< -15)risks.push("The narrative is under notable short-term pressure.");
