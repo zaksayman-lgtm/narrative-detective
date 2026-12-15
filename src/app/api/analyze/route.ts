@@ -18,7 +18,9 @@ export async function POST(req:Request){
   if(!selected)return NextResponse.json({message:"That narrative is no longer in the latest scan. Refresh the data."},{status:404});
   const peers=scan.market.filter(x=>x.id!==id).sort((a,b)=>b.score-a.score);
   const rank=1+scan.market.filter(x=>x.score>selected.score).length;
-  const averageChange=scan.market.reduce((sum,x)=>sum+x.change24h,0)/Math.max(1,scan.market.length);
+  const changes=scan.market.map(x=>x.change24h).filter(Number.isFinite).sort((a,b)=>a-b);
+  const mid=Math.floor(changes.length/2);
+  const averageChange=changes.length?(changes.length%2?changes[mid]:(changes[mid-1]+changes[mid])/2):0;
   const turnover=selected.marketCap>0?selected.volume24h/selected.marketCap*100:0;
   const pools=(scan.solanaNewPools||[]).slice().sort((a,b)=>b.liquidityUsd-a.liquidityUsd).slice(0,5);
   const risks:string[]=[];
@@ -45,7 +47,7 @@ export async function POST(req:Request){
    "- The figures above are observed fields in the supplied market snapshot; the platform score and confidence are heuristic labels.",
    "",
    "## Momentum",
-   `The narrative's 24-hour change is ${relative>=0?"above":"below"} the tracked-market average by ${Math.abs(relative).toFixed(2)} percentage points (tracked average: ${pct(averageChange)}). This describes the current snapshot only; it does not establish a cause or future direction.`,
+   `The narrative's 24-hour change is ${relative>=0?"above":"below"} the tracked-market median by ${Math.abs(relative).toFixed(2)} percentage points (tracked median: ${pct(averageChange)}). This describes the current snapshot only; it does not establish a cause or future direction.`,
    "Top comparison narratives:",
    ...topPeers,
    "",
