@@ -1,5 +1,17 @@
-[stdout cut: the last 4000 of 5599 bytes]
-="live";
+"use client";
+import {useCallback,useEffect,useMemo,useState} from "react";
+type Narrative={id:string;name:string;marketCap:number;volume24h:number;change24h:number;score:number;confidence:string};
+type Pool={poolAddress:string;name:string;symbol:string;liquidityUsd:number;volume24h:number;change24h:number;dex:string;url?:string;tokenUrl?:string;quality?:string};
+type Scan={status:string;message?:string;lastUpdated?:string;market?:Narrative[];solanaNewPools?:Pool[];stats?:{narrativesTracked?:number;solanaPoolsFound?:number;solanaPoolsDisplayed?:number;strongestNarrative?:string}};
+const money=(v:number)=>v>=1e9?"$"+(v/1e9).toFixed(2)+"B":v>=1e6?"$"+(v/1e6).toFixed(2)+"M":v>=1e3?"$"+(v/1e3).toFixed(1)+"K":"$"+v.toFixed(2);
+const pct=(v:number)=>(v>0?"+":"")+v.toFixed(2)+"%";
+export default function Home(){
+ const [scan,setScan]=useState<Scan|null>(null),[loading,setLoading]=useState(false),[tab,setTab]=useState<"n"|"s">("n"),[query,setQuery]=useState("");
+ const refresh=useCallback(async()=>{setLoading(true);try{const r=await fetch("/api/scan",{cache:"no-store"});const j=await r.json();setScan(j)}catch{setScan({status:"error",message:"Could not reach the live scan service."})}finally{setLoading(false)}},[]);
+ useEffect(()=>{void refresh()},[refresh]);
+ const narratives=useMemo(()=>((scan?.market)||[]).filter(x=>x.name.toLowerCase().includes(query.toLowerCase())),[scan,query]);
+ const pools=useMemo(()=>((scan?.solanaNewPools)||[]).filter(x=>(x.name+" "+x.symbol+" "+x.dex+" "+x.poolAddress).toLowerCase().includes(query.toLowerCase())),[scan,query]);
+ const live=scan?.status==="live";
  return <main className="shell">
  <header className="topbar"><a className="brand" href="/"><span className="mark">N</span><span>NARRATIVE <em>DETECTIVE</em></span></a><div className="top-actions"><span className="live">{live?"LIVE DATA":"CONNECTING"}</span><a className="btn primary" href="/analyst">✦ AI Analyst ↗</a><button className="btn" onClick={()=>void refresh()} disabled={loading}>{loading?"SCANNING…":"↻ Refresh"}</button></div></header>
  <section className="hero"><div className="eyebrow">Market intelligence / Solana discovery</div><h1>Find the <em>signal</em><br/>before the noise.</h1><p>Track emerging crypto narratives, surface fresh Solana liquidity, and understand where market attention is moving — backed by live CoinGecko data.</p></section>
