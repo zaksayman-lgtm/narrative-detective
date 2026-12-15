@@ -1,5 +1,17 @@
-[stdout cut: the last 4000 of 5725 bytes]
-method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({narrativeId:current.id})});const j=await r.json();if(!r.ok)throw Error(j.message||"Analysis failed.");setReport(j)}catch(e){setError(e instanceof Error?e.message:"Analysis failed.")}finally{setRunning(false)}}
+"use client";
+import {useCallback,useEffect,useMemo,useState} from "react";
+type Narrative={id:string;name:string;marketCap:number;volume24h:number;change24h:number;score:number;confidence:string};
+type Scan={status:string;message?:string;lastUpdated?:string;market?:Narrative[]};
+type Report={analysis:string;model:string;generatedAt:string;snapshotTime:string;narrativeName:string};
+const money=(v:number)=>v>=1e9?"$"+(v/1e9).toFixed(2)+"B":v>=1e6?"$"+(v/1e6).toFixed(2)+"M":v>=1e3?"$"+(v/1e3).toFixed(1)+"K":"$"+v.toFixed(2);
+const pct=(v:number)=>(v>0?"+":"")+v.toFixed(2)+"%";
+export default function Analyst(){
+ const [scan,setScan]=useState<Scan|null>(null),[selected,setSelected]=useState(""),[search,setSearch]=useState(""),[loading,setLoading]=useState(true),[running,setRunning]=useState(false),[report,setReport]=useState<Report|null>(null),[error,setError]=useState("");
+ const refresh=useCallback(async()=>{setLoading(true);setError("");try{const r=await fetch("/api/scan",{cache:"no-store"}),j=await r.json();if(!r.ok||j.status!=="live")throw Error(j.message||"Live market scan unavailable.");setScan(j);setSelected(old=>j.market?.some((n:Narrative)=>n.id===old)?old:j.market?.[0]?.id||"");setReport(null)}catch(e){setError(e instanceof Error?e.message:"Could not load market data.")}finally{setLoading(false)}},[]);
+ useEffect(()=>{void refresh()},[refresh]);
+ const filtered=useMemo(()=>((scan?.market)||[]).filter(x=>x.name.toLowerCase().includes(search.toLowerCase())),[scan,search]);
+ const current=useMemo(()=>scan?.market?.find(x=>x.id===selected)||null,[scan,selected]);
+ async function analyze(){if(!current)return;setRunning(true);setError("");setReport(null);try{const r=await fetch("/api/analyze",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({narrativeId:current.id})});const j=await r.json();if(!r.ok)throw Error(j.message||"Analysis failed.");setReport(j)}catch(e){setError(e instanceof Error?e.message:"Analysis failed.")}finally{setRunning(false)}}
  return <main className="ai-page"><div className="ai-wrap">
  <header className="ai-head"><b>NARRATIVE <em>DETECTIVE</em></b><a href="/">← Back to dashboard</a></header>
  <section className="ai-hero"><small>RESEARCH INTELLIGENCE / EVIDENCE ENGINE</small><h1>Find the story<br/>behind the <em>signal.</em></h1><p>Select a live market narrative. The analyst evaluates its market cap, 24-hour volume, change, platform score, and relative market position — then produces a transparent, evidence-led research brief.</p></section>
